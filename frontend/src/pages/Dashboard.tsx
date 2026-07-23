@@ -56,7 +56,7 @@ function ProjectCard({ project }: { project: any }) {
 export default function Dashboard() {
   const { logout, role, tenants, tenantId } = useAuth();
   
-  const currentTenantName = tenants.find(t => t.tenant_id === tenantId)?.tenant.name || 'Workspace';
+  const currentTenantName = tenants.find(t => t.id === tenantId)?.name || 'Workspace';
 
   const { data: projects, isLoading } = useQuery({
     queryKey: ['projects'],

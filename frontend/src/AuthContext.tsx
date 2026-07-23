@@ -29,7 +29,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setTenants(data);
           
           // Verify current tenant still valid, if not clear it
-          if (tenantId && !data.find((t: any) => t.tenant_id === tenantId)) {
+          if (tenantId && !data.find((t: any) => t.id === tenantId)) {
              setTenantId(null);
              setRole(null);
              localStorage.removeItem('tenantId');

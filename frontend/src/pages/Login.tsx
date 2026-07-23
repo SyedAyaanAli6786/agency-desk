@@ -37,12 +37,12 @@ export default function Login() {
           <div className="space-y-4">
             {tenants.map((t: any) => (
               <button
-                key={t.tenant_id}
-                onClick={() => selectTenant(t.tenant_id, t.role)}
+                key={t.id}
+                onClick={() => selectTenant(t.id, t.role)}
                 className="w-full glass-panel-hover bg-slate-800/50 p-4 rounded-xl flex items-center justify-between text-left border border-slate-700"
               >
                 <div>
-                  <h3 className="font-semibold text-white">{t.tenant.name}</h3>
+                  <h3 className="font-semibold text-white">{t.name}</h3>
                   <p className="text-xs text-slate-400 capitalize">{t.role.replace('_', ' ')}</p>
                 </div>
                 <div className="w-8 h-8 rounded-full bg-primary-600/20 flex items-center justify-center">
