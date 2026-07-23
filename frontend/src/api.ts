@@ -43,6 +43,14 @@ export const projectsAPI = {
   getDashboard: async (projectId: string) => {
     const { data } = await api.get(`/projects/${projectId}/dashboard`);
     return data;
+  },
+  createProject: async (project: any) => {
+    const { data } = await api.post('/projects/', project);
+    return data;
+  },
+  getClients: async () => {
+    const { data } = await api.get('/projects/clients');
+    return data;
   }
 };
 

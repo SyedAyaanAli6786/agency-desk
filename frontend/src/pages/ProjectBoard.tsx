@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { tasksAPI, projectsAPI } from '../api';
 import { useAuth } from '../AuthContext';
-import { ChevronLeft, MessageSquare, Calendar, Lock } from 'lucide-react';
+import { ChevronLeft, MessageSquare, Calendar, Lock, X } from 'lucide-react';
 import TaskModal from '../components/TaskModal';
 
 const COLUMNS = ['TODO', 'IN_PROGRESS', 'DONE'];
@@ -13,6 +13,10 @@ export default function ProjectBoard() {
   const { role } = useAuth();
   const queryClient = useQueryClient();
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+  const [taskTitle, setTaskTitle] = useState('');
+  const [taskDesc, setTaskDesc] = useState('');
+  const [isInternal, setIsInternal] = useState(false);
 
   // Fetch projects to get current project name
   const { data: projects } = useQuery({
@@ -30,6 +34,24 @@ export default function ProjectBoard() {
     mutationFn: ({ taskId, status }: { taskId: string, status: string }) => 
       tasksAPI.updateTask(taskId, { status }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tasks', id] })
+  });
+
+  const createTask = useMutation({
+    mutationFn: () => tasksAPI.createTask({
+      project_id: id,
+      title: taskTitle,
+      description: taskDesc,
+      status: 'TODO',
+      priority: 'MEDIUM',
+      is_internal: isInternal
+    }),
+    onSuccess: () => {
+      setIsTaskModalOpen(false);
+      setTaskTitle('');
+      setTaskDesc('');
+      setIsInternal(false);
+      queryClient.invalidateQueries({ queryKey: ['tasks', id] });
+    }
   });
 
   const handleDragStart = (e: React.DragEvent, taskId: string) => {
@@ -66,7 +88,7 @@ export default function ProjectBoard() {
         </div>
         
         {role !== 'client_user' && (
-          <button className="btn-primary flex items-center gap-2">
+          <button onClick={() => setIsTaskModalOpen(true)} className="btn-primary flex items-center gap-2">
             <span>+</span> New Task
           </button>
         )}
@@ -135,6 +157,44 @@ export default function ProjectBoard() {
           taskId={selectedTaskId} 
           onClose={() => setSelectedTaskId(null)} 
         />
+      )}
+
+      {isTaskModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-fade-in">
+          <div className="glass-panel w-full max-w-md rounded-2xl flex flex-col p-6 shadow-2xl border border-slate-700">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold text-white">New Task</h2>
+              <button onClick={() => setIsTaskModalOpen(false)} className="text-slate-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-300 mb-1">Title</label>
+                <input type="text" value={taskTitle} onChange={e => setTaskTitle(e.target.value)} className="input-field" placeholder="E.g. Design Logo" />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-slate-300 mb-1">Description</label>
+                <textarea value={taskDesc} onChange={e => setTaskDesc(e.target.value)} className="input-field min-h-[80px]" placeholder="Task details..." />
+              </div>
+              
+              <div className="flex items-center gap-2">
+                <input type="checkbox" checked={isInternal} onChange={e => setIsInternal(e.target.checked)} id="isInternal" className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-primary-500 focus:ring-primary-500" />
+                <label htmlFor="isInternal" className="text-sm font-medium text-slate-300">Internal Task (Hidden from Client)</label>
+              </div>
+
+              <button 
+                onClick={() => createTask.mutate()} 
+                disabled={!taskTitle || createTask.isPending}
+                className="w-full btn-primary py-2 mt-2"
+              >
+                {createTask.isPending ? 'Creating...' : 'Create Task'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

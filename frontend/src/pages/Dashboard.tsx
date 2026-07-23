@@ -1,11 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { projectsAPI } from '../api';
 import { useAuth } from '../AuthContext';
-import { Folder, LogOut, LayoutDashboard, Clock, CheckCircle } from 'lucide-react';
+import { Folder, LogOut, LayoutDashboard, Clock, CheckCircle, X } from 'lucide-react';
 
 function ProjectCard({ project }: { project: any }) {
-  // Fetch dashboard metrics for each project
   const { data: metrics } = useQuery({
     queryKey: ['dashboard', project.id],
     queryFn: () => projectsAPI.getDashboard(project.id)
@@ -55,12 +55,34 @@ function ProjectCard({ project }: { project: any }) {
 
 export default function Dashboard() {
   const { logout, role, tenants, tenantId } = useAuth();
+  const queryClient = useQueryClient();
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [clientId, setClientId] = useState('');
   
   const currentTenantName = tenants.find(t => t.id === tenantId)?.name || 'Workspace';
 
   const { data: projects, isLoading } = useQuery({
     queryKey: ['projects'],
     queryFn: projectsAPI.getProjects
+  });
+
+  const { data: clients } = useQuery({
+    queryKey: ['clients'],
+    queryFn: projectsAPI.getClients,
+    enabled: isModalOpen
+  });
+
+  const createProject = useMutation({
+    mutationFn: () => projectsAPI.createProject({ name, description, client_id: clientId }),
+    onSuccess: () => {
+      setIsModalOpen(false);
+      setName('');
+      setDescription('');
+      setClientId('');
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
+    }
   });
 
   return (
@@ -87,8 +109,8 @@ export default function Dashboard() {
       <main>
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-bold text-white">Active Projects</h2>
-          {role !== 'client_user' && (
-            <button className="btn-primary text-sm px-4 py-2">+ New Project</button>
+          {role === 'agency_admin' && (
+            <button onClick={() => setIsModalOpen(true)} className="btn-primary text-sm px-4 py-2">+ New Project</button>
           )}
         </div>
 
@@ -106,6 +128,49 @@ export default function Dashboard() {
           </div>
         )}
       </main>
+
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-fade-in">
+          <div className="glass-panel w-full max-w-md rounded-2xl flex flex-col p-6 shadow-2xl border border-slate-700">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold text-white">New Project</h2>
+              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-300 mb-1">Project Name</label>
+                <input type="text" value={name} onChange={e => setName(e.target.value)} className="input-field" placeholder="E.g. Website Redesign" />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-slate-300 mb-1">Description</label>
+                <textarea value={description} onChange={e => setDescription(e.target.value)} className="input-field min-h-[80px]" placeholder="Project details..." />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-slate-300 mb-1">Assign to Client</label>
+                <select value={clientId} onChange={e => setClientId(e.target.value)} className="input-field bg-slate-800">
+                  <option value="">Select a client...</option>
+                  {clients?.map((c: any) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <button 
+                onClick={() => createProject.mutate()} 
+                disabled={!name || !clientId || createProject.isPending}
+                className="w-full btn-primary py-2 mt-2"
+              >
+                {createProject.isPending ? 'Creating...' : 'Create Project'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

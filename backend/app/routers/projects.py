@@ -9,6 +9,15 @@ from app.database import get_db
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
+@router.get("/clients", response_model=List[schemas.ClientOut])
+async def get_clients(
+    tenant_user: models.TenantUser = Depends(auth.get_current_tenant_user),
+    db: AsyncSession = Depends(get_db)
+):
+    query = select(models.Client)
+    result = await db.execute(query)
+    return result.scalars().all()
+
 @router.get("/", response_model=List[schemas.ProjectOut])
 async def get_projects(
     tenant_user: models.TenantUser = Depends(auth.get_current_tenant_user),
@@ -29,6 +38,26 @@ async def get_projects(
     
     result = await db.execute(query)
     return result.scalars().all()
+
+@router.post("/", response_model=schemas.ProjectOut)
+async def create_project(
+    project_in: schemas.ProjectCreate,
+    tenant_user: models.TenantUser = Depends(auth.get_current_tenant_user),
+    db: AsyncSession = Depends(get_db)
+):
+    if tenant_user.role != "agency_admin":
+        raise HTTPException(status_code=403, detail="Only agency admins can create projects")
+        
+    new_project = models.Project(
+        tenant_id=tenant_user.tenant_id,
+        client_id=project_in.client_id,
+        name=project_in.name,
+        description=project_in.description
+    )
+    db.add(new_project)
+    await db.commit()
+    await db.refresh(new_project)
+    return new_project
 
 @router.get("/{project_id}/dashboard", response_model=schemas.DashboardMetrics)
 async def get_project_dashboard(
